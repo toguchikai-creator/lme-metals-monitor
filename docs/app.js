@@ -10,14 +10,23 @@ const PERIODS = [
 ];
 const CHANGE_KEYS = ["1d", "1w", "1m", "1y", "3y", "5y"];
 
-const state = { data: null, metal: "copper", period: "1y", chart: null };
+const CURRENCIES = ["usd", "gbp"];
+
+const state = { data: null, metal: "copper", period: "1y", currency: "usd", chart: null };
 
 // ---------- 表示用の整形 ----------
 const fmtPrice = (v) =>
   v == null ? "—" : v.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
-// GBP建は最新レートでの換算値なので、細かい桁は出さず整数に丸める
+// GBP建は為替で換算した参考値なので、細かい桁は出さず整数に丸める
 const fmtGbp = (v) => (v == null ? "—" : Math.round(v).toLocaleString("en-US"));
+
+// 選択中の通貨での表示
+const isGbp = () => state.currency === "gbp";
+const fmtCur = (v) => (isGbp() ? fmtGbp(v) : fmtPrice(v));
+const curLabel = () => (isGbp() ? "GBP/t" : "USD/t");
+// 金属1件ぶんの価格と騰落率（GBP建は為替履歴から計算済みの値を使う）
+const quote = (m) => (isGbp() ? m.gbp : m);
 
 function fmtChange(v) {
   if (v == null) return { text: "—", cls: "na" };
@@ -54,16 +63,15 @@ function renderTable() {
   const tbody = document.getElementById("price-rows");
   tbody.replaceChildren();
   for (const m of state.data.metals) {
+    const q = quote(m);
     const nameCell = el("th", { scope: "row", class: "col-metal" },
       el("span", { class: "metal-name", text: m.name_ja }),
       el("span", { class: "metal-en", text: m.name_en }));
     const row = el("tr", { "data-metal": m.key, tabindex: "0" }, nameCell,
-      el("td", { class: "price", text: fmtPrice(m.cash) }),
-      el("td", { text: fmtPrice(m.three_month) }),
-      el("td", { class: "gbp", text: fmtGbp(m.cash_gbp) }),
-      el("td", { class: "gbp", text: fmtGbp(m.three_month_gbp) }));
+      el("td", { class: "price", text: fmtCur(q.cash) }),
+      el("td", { text: fmtCur(q.three_month) }));
     for (const k of CHANGE_KEYS) {
-      const c = fmtChange(m.changes[k]);
+      const c = fmtChange(q.changes[k]);
       row.append(el("td", { class: `chg ${c.cls}`, text: c.text }));
     }
     const choose = () => {
@@ -89,8 +97,26 @@ function renderFx() {
   document.getElementById("fx-grid").replaceChildren(
     tile("USD/JPY", fx.usdjpy.toFixed(2), `1ドル ＝ ${fx.usdjpy.toFixed(2)}円`),
     tile("GBP/JPY", fx.gbpjpy.toFixed(2), `1ポンド ＝ ${fx.gbpjpy.toFixed(2)}円`));
-  document.getElementById("gbp-note").textContent =
-    `GBP建は ${fx.date} の GBP/USD ${fx.gbpusd.toFixed(4)} で換算した参考値です。`;
+}
+
+// ---------- 通貨の切り替え（価格一覧とチャートで共通） ----------
+const hasGbp = () => state.data.metals.every((m) => m.gbp) &&
+  Object.values(state.data.chart).every((c) => c.cash_gbp);
+
+function renderCurrencyToggles() {
+  if (!hasGbp()) { state.currency = "usd"; return; } // 為替履歴が無いときはUSDのみ
+  for (const box of document.querySelectorAll("[data-cur-toggle]")) {
+    box.hidden = false;
+    for (const cur of CURRENCIES) {
+      const b = el("button", { class: "period cur-btn", type: "button", "data-currency": cur, text: cur.toUpperCase() });
+      b.addEventListener("click", () => {
+        state.currency = cur;
+        try { localStorage.setItem("currency", cur); } catch (e) { /* 保存できなくても表示は続ける */ }
+        update();
+      });
+      box.append(b);
+    }
+  }
 }
 
 // ---------- チャート ----------
@@ -130,13 +156,14 @@ function periodStart(lastIso, period) {
 
 function sliceSeries() {
   const s = state.data.chart[state.metal];
+  const all = isGbp() ? s.cash_gbp : s.cash;
   const period = PERIODS.find((p) => p.key === state.period);
   const start = periodStart(s.dates[s.dates.length - 1], period);
   // 基準日以前で最も近い営業日から表示する（騰落率の計算ルールと揃える）
   let i = s.dates.findIndex((d) => d > start);
   if (i < 0) i = s.dates.length - 1;
   if (i > 0 && s.dates[i - 1] <= start) i -= 1;
-  return { dates: s.dates.slice(i), values: s.cash.slice(i) };
+  return { dates: s.dates.slice(i), values: all.slice(i) };
 }
 
 function renderSummary(series) {
@@ -148,13 +175,13 @@ function renderSummary(series) {
   const lo = Math.min(...series.values);
   const box = document.getElementById("chart-summary");
   box.replaceChildren(
-    el("div", { class: "sub", text: `${metal.name_ja}（現物, USD/t）` }),
+    el("div", { class: "sub", text: `${metal.name_ja}（現物, ${curLabel()}）` }),
     el("div", {},
-      el("span", { class: "big", text: fmtPrice(last) }), " ",
+      el("span", { class: "big", text: fmtCur(last) }), " ",
       el("span", { class: `chg ${chg.cls}`, text: `${chg.text}` })),
     el("div", { class: "sub" },
       el("span", { class: "nowrap", text: `期間 ${series.dates[0]} 〜 ${series.dates[series.dates.length - 1]}` }), "　",
-      el("span", { class: "nowrap", text: `高値 ${fmtPrice(hi)}・安値 ${fmtPrice(lo)}` })),
+      el("span", { class: "nowrap", text: `高値 ${fmtCur(hi)}・安値 ${fmtCur(lo)}` })),
   );
 }
 
@@ -225,7 +252,7 @@ function renderChart(series) {
           padding: 8,
           callbacks: {
             title: (items) => items[0].label,
-            label: (item) => `${fmtPrice(item.parsed.y)} USD/t`,
+            label: (item) => `${fmtCur(item.parsed.y)} ${curLabel()}`,
           },
         },
       },
@@ -254,10 +281,20 @@ function renderChart(series) {
 }
 
 function update() {
+  for (const b of document.querySelectorAll(".cur-btn")) {
+    b.setAttribute("aria-pressed", String(b.dataset.currency === state.currency));
+  }
+  document.getElementById("price-unit").textContent = isGbp()
+    ? "GBP/t・騰落率はGBP建の現物価格"
+    : "USD/t・騰落率はUSD建の現物価格";
+  document.getElementById("gbp-note").textContent = isGbp()
+    ? "GBP建は、各日の GBP/USD（ECB参照レート）で換算した参考値です。"
+    : "";
+  renderTable();
   for (const b of document.querySelectorAll(".tab")) {
     b.setAttribute("aria-selected", String(b.dataset.metal === state.metal));
   }
-  for (const b of document.querySelectorAll(".period")) {
+  for (const b of document.querySelectorAll(".period[data-period]")) {
     b.setAttribute("aria-pressed", String(b.dataset.period === state.period));
   }
   for (const r of document.querySelectorAll("#price-rows tr")) {
@@ -303,8 +340,12 @@ async function main() {
   }
   document.getElementById("as-of").textContent = state.data.as_of;
   document.getElementById("generated-at").textContent = state.data.generated_at;
+  try {
+    const saved = localStorage.getItem("currency");
+    if (CURRENCIES.includes(saved)) state.currency = saved;
+  } catch (e) { /* 読めなければUSDで表示 */ }
   renderFx();
-  renderTable();
+  renderCurrencyToggles();
   renderControls();
   update();
   renderNews("news-nickel", state.data.news.nickel);

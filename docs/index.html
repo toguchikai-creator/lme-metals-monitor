@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LME Metals Monitor</title>
   <meta name="robots" content="noindex">
-  <link rel="stylesheet" href="style.css">
+  <!-- style.css / app.js を直したら ?v= の数字を上げる（ブラウザに古いファイルが残らないようにするため） -->
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
   <header class="site-header">
@@ -30,17 +31,16 @@
     <section aria-labelledby="prices-h">
       <div class="section-head">
         <h2 id="prices-h">価格一覧</h2>
-        <span class="unit">1トンあたり・騰落率はUSD建の現物価格</span>
+        <div class="cur-toggle" role="group" aria-label="表示する通貨" data-cur-toggle hidden></div>
       </div>
+      <p class="unit unit-line" id="price-unit"></p>
       <div class="table-scroll" tabindex="0" aria-label="価格一覧（横にスクロールできます）">
         <table class="price-table">
           <thead>
             <tr>
               <th scope="col" class="col-metal">金属</th>
-              <th scope="col">現物<span class="cur">USD</span></th>
-              <th scope="col">3カ月物<span class="cur">USD</span></th>
-              <th scope="col">現物<span class="cur">GBP</span></th>
-              <th scope="col">3カ月物<span class="cur">GBP</span></th>
+              <th scope="col">現物</th>
+              <th scope="col">3カ月物</th>
               <th scope="col">1日</th>
               <th scope="col">1週</th>
               <th scope="col">1カ月</th>
@@ -58,6 +58,7 @@
     <section aria-labelledby="chart-h" id="chart-section">
       <div class="section-head">
         <h2 id="chart-h">現物価格の推移</h2>
+        <div class="cur-toggle" role="group" aria-label="表示する通貨" data-cur-toggle hidden></div>
       </div>
       <div class="tabs" role="tablist" aria-label="金属" id="metal-tabs"></div>
       <div class="chart-card">
@@ -92,6 +93,6 @@
   </footer>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>

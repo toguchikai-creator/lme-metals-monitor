@@ -1,6 +1,6 @@
 """表示用JSON（docs/data/site_data.json）を生成する。
 
-入力: data/prices.csv, data/stocks.csv, data/news.json, data/fx.json
+入力: data/prices.csv, data/stocks.csv, data/news.json, data/fx.json, data/fx_history.csv
 出力: 価格一覧（騰落率・GBP換算つき）、為替レート、チャート用の時系列、セクション別のニュース
 """
 
@@ -16,6 +16,7 @@ PRICES_CSV = ROOT / "data" / "prices.csv"
 STOCKS_CSV = ROOT / "data" / "stocks.csv"
 NEWS_JSON = ROOT / "data" / "news.json"
 FX_JSON = ROOT / "data" / "fx.json"
+FX_HISTORY_CSV = ROOT / "data" / "fx_history.csv"
 OUT_JSON = ROOT / "docs" / "data" / "site_data.json"
 
 JST = timezone(timedelta(hours=9))
@@ -95,12 +96,36 @@ def load_fx():
     return {"date": fx["date"], "usdjpy": fx["usdjpy"], "gbpjpy": gbpjpy, "gbpusd": fx["gbpusd"]}
 
 
-def to_gbp(usd, fx):
-    """USD建の価格を最新の GBP/USD でポンド建に換算する（参考値）。"""
-    return round(usd / fx["gbpusd"], 2) if usd is not None and fx else None
+def load_fx_history():
+    """日ごとの GBP/USD（update_fx.py が保存したもの）。無ければ空。"""
+    if not FX_HISTORY_CSV.exists():
+        return [], []
+    with FX_HISTORY_CSV.open(encoding="utf-8") as f:
+        rows = sorted((date.fromisoformat(r["date"]), float(r["gbpusd"])) for r in csv.DictReader(f))
+    return [r[0] for r in rows], [r[1] for r in rows]
 
 
-def build_metals(series, stocks, fx):
+def gbpusd_on(fx_dates, fx_rates, day):
+    """その日の GBP/USD。為替の無い日（欧州の祝日など）は直前の営業日のレートを使う。"""
+    i = bisect_right(fx_dates, day) - 1
+    return fx_rates[i] if i >= 0 else None
+
+
+def build_gbp(dates, cash, three_month_last, changes_base, fx_dates, fx_rates):
+    """GBP建の現物・3カ月物・騰落率・チャート用の時系列。為替履歴が足りなければ None。"""
+    rates = [gbpusd_on(fx_dates, fx_rates, d) for d in dates]
+    if not fx_dates or any(r is None for r in rates):
+        return None, None
+    cash_gbp = [round(c / r, 2) for c, r in zip(cash, rates)]
+    table = {
+        "cash": cash_gbp[-1],
+        "three_month": round(three_month_last / rates[-1], 2) if three_month_last is not None else None,
+        "changes": {p: pct_change(dates, cash_gbp, dates[-1], t) for p, t in changes_base.items()},
+    }
+    return table, cash_gbp
+
+
+def build_metals(series, stocks, fx_dates, fx_rates):
     table, chart = [], {}
     for key, name_ja, name_en in METALS:
         rows = series[key]
@@ -108,19 +133,23 @@ def build_metals(series, stocks, fx):
         cash = [r[1] for r in rows]
         as_of = dates[-1]
         prev = dates[-2] if len(dates) > 1 else None
-        changes = {p: pct_change(dates, cash, as_of, t) for p, t in base_dates(as_of, prev).items()}
+        bases = base_dates(as_of, prev)
+        changes = {p: pct_change(dates, cash, as_of, t) for p, t in bases.items()}
+        gbp, cash_gbp = build_gbp(dates, cash, rows[-1][2], bases, fx_dates, fx_rates)
 
         st = stocks.get(key, [])
         table.append({
             "key": key, "name_ja": name_ja, "name_en": name_en,
             "date": as_of.isoformat(),
             "cash": cash[-1], "three_month": rows[-1][2],
-            "cash_gbp": to_gbp(cash[-1], fx), "three_month_gbp": to_gbp(rows[-1][2], fx),
             "stock": st[-1][1] if st else None,
             "stock_change": st[-1][1] - st[-2][1] if len(st) > 1 else None,
             "changes": changes,
+            "gbp": gbp,   # GBP建（各日の GBP/USD で換算した参考値）。為替履歴が無ければ None
         })
         chart[key] = {"dates": [d.isoformat() for d in dates], "cash": cash}
+        if cash_gbp:
+            chart[key]["cash_gbp"] = cash_gbp
     return table, chart
 
 
@@ -153,14 +182,13 @@ def build_news():
 
 
 def main():
-    fx = load_fx()
-    table, chart = build_metals(load_prices(), load_stocks(), fx)
+    table, chart = build_metals(load_prices(), load_stocks(), *load_fx_history())
     data = {
         "generated_at": datetime.now(JST).strftime("%Y-%m-%d %H:%M"),
         "as_of": max(m["date"] for m in table),
         "metals": table,
         "chart": chart,
-        "fx": fx,
+        "fx": load_fx(),
         "news": build_news(),
     }
     OUT_JSON.parent.mkdir(parents=True, exist_ok=True)

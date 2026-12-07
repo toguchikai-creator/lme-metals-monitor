@@ -74,6 +74,9 @@ section { margin-top: 28px; }
 .section-head h2 { margin: 0; font-size: 17px; }
 .unit, .hint { font-size: 12px; color: var(--text-3); }
 .hint { margin: 6px 0 0; }
+.unit-line { margin: -4px 0 8px; }
+.cur-toggle { display: flex; gap: 4px; }
+.cur-toggle[hidden] { display: none; }
 
 /* 価格一覧：スマホでは横スクロール、金属名の列は固定 */
 .table-scroll {
@@ -99,8 +102,6 @@ section { margin-top: 28px; }
 .metal-name { font-weight: 600; }
 .metal-en { display: block; font-size: 11px; color: var(--text-3); font-weight: 400; }
 .price { font-weight: 600; }
-.price-table .cur { display: block; font-size: 10px; font-weight: 400; color: var(--text-3); letter-spacing: .04em; }
-.price-table td.gbp { color: var(--text-2); }
 .chg.up { color: var(--up); }
 .chg.down { color: var(--down); }
 .chg.flat, .chg.na { color: var(--text-3); }
