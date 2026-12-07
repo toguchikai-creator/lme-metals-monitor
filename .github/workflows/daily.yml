@@ -97,6 +97,10 @@ jobs:
         with:
           path: docs
 
+      # アップロード直後は GitHub 側の登録が間に合わず「artifact が見つからない」となることがあるため少し待つ
+      - name: アップロードの反映を待つ
+        run: sleep 10
+
       - name: GitHub Pages に公開
         id: deployment
         uses: actions/deploy-pages@v4
