@@ -1,7 +1,7 @@
 """表示用JSON（docs/data/site_data.json）を生成する。
 
-入力: data/prices.csv, data/stocks.csv, data/news.json
-出力: 価格一覧（騰落率つき）、チャート用の時系列、セクション別のニュース
+入力: data/prices.csv, data/stocks.csv, data/news.json, data/fx.json
+出力: 価格一覧（騰落率・GBP換算つき）、為替レート、チャート用の時系列、セクション別のニュース
 """
 
 import csv
@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PRICES_CSV = ROOT / "data" / "prices.csv"
 STOCKS_CSV = ROOT / "data" / "stocks.csv"
 NEWS_JSON = ROOT / "data" / "news.json"
+FX_JSON = ROOT / "data" / "fx.json"
 OUT_JSON = ROOT / "docs" / "data" / "site_data.json"
 
 JST = timezone(timedelta(hours=9))
@@ -84,7 +85,20 @@ def load_stocks():
     return stocks
 
 
-def build_metals(series, stocks):
+def load_fx():
+    """最新の為替レート（update_fx.py が保存したもの）。無ければ None。"""
+    if not FX_JSON.exists():
+        return None
+    fx = json.loads(FX_JSON.read_text(encoding="utf-8"))
+    return {"date": fx["date"], "usdjpy": fx["usdjpy"], "gbpusd": fx["gbpusd"]}
+
+
+def to_gbp(usd, fx):
+    """USD建の価格を最新の GBP/USD でポンド建に換算する（参考値）。"""
+    return round(usd / fx["gbpusd"], 2) if usd is not None and fx else None
+
+
+def build_metals(series, stocks, fx):
     table, chart = [], {}
     for key, name_ja, name_en in METALS:
         rows = series[key]
@@ -99,6 +113,7 @@ def build_metals(series, stocks):
             "key": key, "name_ja": name_ja, "name_en": name_en,
             "date": as_of.isoformat(),
             "cash": cash[-1], "three_month": rows[-1][2],
+            "cash_gbp": to_gbp(cash[-1], fx), "three_month_gbp": to_gbp(rows[-1][2], fx),
             "stock": st[-1][1] if st else None,
             "stock_change": st[-1][1] - st[-2][1] if len(st) > 1 else None,
             "changes": changes,
@@ -136,12 +151,14 @@ def build_news():
 
 
 def main():
-    table, chart = build_metals(load_prices(), load_stocks())
+    fx = load_fx()
+    table, chart = build_metals(load_prices(), load_stocks(), fx)
     data = {
         "generated_at": datetime.now(JST).strftime("%Y-%m-%d %H:%M"),
         "as_of": max(m["date"] for m in table),
         "metals": table,
         "chart": chart,
+        "fx": fx,
         "news": build_news(),
     }
     OUT_JSON.parent.mkdir(parents=True, exist_ok=True)

@@ -1,7 +1,7 @@
 # 毎日の自動更新と GitHub Pages への公開
-#   1. 価格を更新 → 2. ニュースを取得・翻訳 → 3. 表示用データを生成 → 変更があればコミット
-#   4. docs/ を GitHub Pages に公開
-# 価格かニュースが失敗しても残りの処理は続け、最後に失敗としてログに残す。
+#   1. 価格を更新 → 2. 為替を更新 → 3. ニュースを取得・翻訳 → 4. 表示用データを生成 → 変更があればコミット
+#   5. docs/ を GitHub Pages に公開
+# 価格・為替・ニュースのどれかが失敗しても残りの処理は続け、最後に失敗としてログに残す。
 name: daily-update
 
 on:
@@ -39,6 +39,11 @@ jobs:
         continue-on-error: true
         run: python scripts/update_prices.py
 
+      - name: 為替レートを更新（USD/JPY・GBP/USD）
+        id: fx
+        continue-on-error: true
+        run: python scripts/update_fx.py
+
       - name: ニュースを取得・翻訳（Google News + Claude）
         id: news
         continue-on-error: true
@@ -62,9 +67,10 @@ jobs:
           fi
 
       - name: 失敗したステップを報告
-        if: steps.prices.outcome == 'failure' || steps.news.outcome == 'failure'
+        if: steps.prices.outcome == 'failure' || steps.fx.outcome == 'failure' || steps.news.outcome == 'failure'
         run: |
           [ "${{ steps.prices.outcome }}" = "failure" ] && echo "::error::価格の更新に失敗しました（上の「価格を更新」のログを確認）"
+          [ "${{ steps.fx.outcome }}" = "failure" ] && echo "::error::為替レートの取得に失敗しました（上の「為替レートを更新」のログを確認。画面は前回のレートで表示を続けます）"
           [ "${{ steps.news.outcome }}" = "failure" ] && echo "::error::ニュースの取得・翻訳に失敗しました（上の「ニュースを取得・翻訳」のログを確認）"
           exit 1
 

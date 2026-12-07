@@ -19,18 +19,28 @@
   </header>
 
   <main class="wrap">
+    <section aria-labelledby="fx-h" id="fx-section" hidden>
+      <div class="section-head">
+        <h2 id="fx-h">為替レート</h2>
+        <span class="unit" id="fx-date"></span>
+      </div>
+      <div class="fx-grid" id="fx-grid"></div>
+    </section>
+
     <section aria-labelledby="prices-h">
       <div class="section-head">
         <h2 id="prices-h">価格一覧</h2>
-        <span class="unit">USD/t・騰落率は現物価格</span>
+        <span class="unit">1トンあたり・騰落率はUSD建の現物価格</span>
       </div>
       <div class="table-scroll" tabindex="0" aria-label="価格一覧（横にスクロールできます）">
         <table class="price-table">
           <thead>
             <tr>
               <th scope="col" class="col-metal">金属</th>
-              <th scope="col">現物</th>
-              <th scope="col">3カ月物</th>
+              <th scope="col">現物<span class="cur">USD</span></th>
+              <th scope="col">3カ月物<span class="cur">USD</span></th>
+              <th scope="col">現物<span class="cur">GBP</span></th>
+              <th scope="col">3カ月物<span class="cur">GBP</span></th>
               <th scope="col">1日</th>
               <th scope="col">1週</th>
               <th scope="col">1カ月</th>
@@ -42,7 +52,7 @@
           <tbody id="price-rows"></tbody>
         </table>
       </div>
-      <p class="hint">行をタップするとチャートに表示します</p>
+      <p class="hint">行をタップするとチャートに表示します。<span id="gbp-note"></span></p>
     </section>
 
     <section aria-labelledby="chart-h" id="chart-section">
@@ -76,7 +86,7 @@
 
   <footer class="site-footer">
     <div class="wrap">
-      <p>出典：価格・在庫 <a href="https://www.westmetall.com/en/markdaten.php" rel="noopener">Westmetall</a>（LME Official Prices）／ニュース Google News（日本語訳・要約は Claude による自動生成）</p>
+      <p>出典：価格・在庫 <a href="https://www.westmetall.com/en/markdaten.php" rel="noopener">Westmetall</a>（LME Official Prices）／為替 <a href="https://frankfurter.dev/" rel="noopener">Frankfurter</a>（欧州中央銀行の参照レート）／ニュース Google News（日本語訳・要約は Claude による自動生成）</p>
       <p>価格は参考値です。取引の判断には LME 公式データをご確認ください。個人の情報収集用です。</p>
     </div>
   </footer>

@@ -16,6 +16,9 @@ const state = { data: null, metal: "copper", period: "1y", chart: null };
 const fmtPrice = (v) =>
   v == null ? "—" : v.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
+// GBP建は最新レートでの換算値なので、細かい桁は出さず整数に丸める
+const fmtGbp = (v) => (v == null ? "—" : Math.round(v).toLocaleString("en-US"));
+
 function fmtChange(v) {
   if (v == null) return { text: "—", cls: "na" };
   if (v > 0) return { text: `▲${v.toFixed(2)}%`, cls: "up" };
@@ -56,7 +59,9 @@ function renderTable() {
       el("span", { class: "metal-en", text: m.name_en }));
     const row = el("tr", { "data-metal": m.key, tabindex: "0" }, nameCell,
       el("td", { class: "price", text: fmtPrice(m.cash) }),
-      el("td", { text: fmtPrice(m.three_month) }));
+      el("td", { text: fmtPrice(m.three_month) }),
+      el("td", { class: "gbp", text: fmtGbp(m.cash_gbp) }),
+      el("td", { class: "gbp", text: fmtGbp(m.three_month_gbp) }));
     for (const k of CHANGE_KEYS) {
       const c = fmtChange(m.changes[k]);
       row.append(el("td", { class: `chg ${c.cls}`, text: c.text }));
@@ -69,6 +74,23 @@ function renderTable() {
     row.addEventListener("keydown", (e) => { if (e.key === "Enter") choose(); });
     tbody.append(row);
   }
+}
+
+// ---------- 為替レート ----------
+function renderFx() {
+  const fx = state.data.fx;
+  if (!fx) return; // 為替が未取得のときはセクションごと出さない
+  document.getElementById("fx-section").hidden = false;
+  document.getElementById("fx-date").textContent = `${fx.date} 時点（ECB参照レート）`;
+  const tile = (pair, value, caption) => el("div", { class: "fx-tile" },
+    el("div", { class: "fx-pair", text: pair }),
+    el("div", { class: "fx-value", text: value }),
+    el("div", { class: "fx-caption", text: caption }));
+  document.getElementById("fx-grid").replaceChildren(
+    tile("USD/JPY", fx.usdjpy.toFixed(2), `1ドル ＝ ${fx.usdjpy.toFixed(2)}円`),
+    tile("GBP/USD", fx.gbpusd.toFixed(4), `1ポンド ＝ ${fx.gbpusd.toFixed(4)}ドル`));
+  document.getElementById("gbp-note").textContent =
+    `GBP建は ${fx.date} の GBP/USD ${fx.gbpusd.toFixed(4)} で換算した参考値です。`;
 }
 
 // ---------- チャート ----------
@@ -281,6 +303,7 @@ async function main() {
   }
   document.getElementById("as-of").textContent = state.data.as_of;
   document.getElementById("generated-at").textContent = state.data.generated_at;
+  renderFx();
   renderTable();
   renderControls();
   update();
