@@ -90,7 +90,9 @@ def load_fx():
     if not FX_JSON.exists():
         return None
     fx = json.loads(FX_JSON.read_text(encoding="utf-8"))
-    return {"date": fx["date"], "usdjpy": fx["usdjpy"], "gbpusd": fx["gbpusd"]}
+    # gbpjpy は後から追加した項目なので、古い fx.json に無ければ掛け算で求める
+    gbpjpy = fx.get("gbpjpy") or round(fx["usdjpy"] * fx["gbpusd"], 2)
+    return {"date": fx["date"], "usdjpy": fx["usdjpy"], "gbpjpy": gbpjpy, "gbpusd": fx["gbpusd"]}
 
 
 def to_gbp(usd, fx):

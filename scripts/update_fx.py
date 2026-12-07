@@ -1,4 +1,4 @@
-"""毎日：最新の為替レート（USD/JPY、GBP/USD）を取得して data/fx.json に保存する。
+"""毎日：最新の為替レート（USD/JPY、GBP/JPY、GBP/USD）を取得して data/fx.json に保存する。
 
 取得元: Frankfurter（欧州中央銀行の参照レートを配信する無料API、キー不要）
   https://api.frankfurter.dev/v1/latest?base=USD&symbols=JPY,GBP
@@ -38,13 +38,14 @@ def main():
     fx = {
         "date": body["date"],                 # レートの基準日（ECB公表日）
         "usdjpy": round(jpy, 2),              # 1ドル = 何円
-        "gbpusd": round(1 / gbp, 4),          # 1ポンド = 何ドル（APIは 1ドル = 何ポンド で返す）
+        "gbpjpy": round(jpy / gbp, 2),        # 1ポンド = 何円（画面に表示）
+        "gbpusd": round(1 / gbp, 4),          # 1ポンド = 何ドル（GBP建価格の換算に使う。APIは 1ドル = 何ポンド で返す）
         "source": "ECB reference rates (Frankfurter)",
         "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
     FX_JSON.parent.mkdir(parents=True, exist_ok=True)
     FX_JSON.write_text(json.dumps(fx, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"為替 {fx['date']}: USD/JPY {fx['usdjpy']} / GBP/USD {fx['gbpusd']}")
+    print(f"為替 {fx['date']}: USD/JPY {fx['usdjpy']} / GBP/JPY {fx['gbpjpy']} / GBP/USD {fx['gbpusd']}")
 
 
 if __name__ == "__main__":

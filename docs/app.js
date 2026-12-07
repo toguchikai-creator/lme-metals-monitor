@@ -88,7 +88,7 @@ function renderFx() {
     el("div", { class: "fx-caption", text: caption }));
   document.getElementById("fx-grid").replaceChildren(
     tile("USD/JPY", fx.usdjpy.toFixed(2), `1ドル ＝ ${fx.usdjpy.toFixed(2)}円`),
-    tile("GBP/USD", fx.gbpusd.toFixed(4), `1ポンド ＝ ${fx.gbpusd.toFixed(4)}ドル`));
+    tile("GBP/JPY", fx.gbpjpy.toFixed(2), `1ポンド ＝ ${fx.gbpjpy.toFixed(2)}円`));
   document.getElementById("gbp-note").textContent =
     `GBP建は ${fx.date} の GBP/USD ${fx.gbpusd.toFixed(4)} で換算した参考値です。`;
 }
