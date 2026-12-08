@@ -1,8 +1,8 @@
 {
-  "date": "2026-12-04",
-  "usdjpy": 161.05,
-  "gbpjpy": 208.54,
-  "gbpusd": 1.2949,
+  "date": "2026-12-07",
+  "usdjpy": 160.43,
+  "gbpjpy": 208.33,
+  "gbpusd": 1.2985,
   "source": "ECB reference rates (Frankfurter)",
-  "fetched_at": "2026-12-07T13:42:30+00:00"
+  "fetched_at": "2026-12-08T03:23:58+00:00"
 }
